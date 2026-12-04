@@ -135,8 +135,13 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
         h.postDelayed({ if (mode != Mode.BUSY) listen(m) }, ms)
     }
 
-    private fun containsWake(list: List<String>?) =
-        list?.any { s -> val l = s.lowercase(Locale.ROOT); wakeWords.any { l.contains(it) } } == true
+        private fun containsWake(list: List<String>?) = list?.any { s ->
+        val l = s.lowercase(Locale.ROOT)
+        l.contains("moon") || l.contains("mun") || l.contains("mood") || l.contains("moo ") ||
+        l.contains("மூன்") || l.contains("மூண்") || l.contains("மூன") ||
+        ((l.contains("hey") || l.contains("hay") || l.contains("ஹே") || l.contains("ஏய்")) &&
+            (l.contains("mo") || l.contains("mu") || l.contains("மூ")))
+    } == true
 
     private fun activate() {
         setOrbVisible(true)
@@ -151,6 +156,7 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
 
     override fun onResults(b: Bundle?) {
         val list = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                Toast.makeText(this, "கேட்டது: " + (list?.firstOrNull() ?: "-"), Toast.LENGTH_SHORT).show()
         when (mode) {
             Mode.WAKE -> if (containsWake(list)) activate() else restartLater(150)
             Mode.COMMAND -> {
@@ -163,6 +169,7 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
 
     override fun onError(error: Int) {
         if (mode == Mode.BUSY) return
+                if (error != 6 && error != 7) Toast.makeText(this, "Speech error: $error", Toast.LENGTH_SHORT).show()
         when (error) {
             SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT -> {
                 recognizer?.destroy(); recognizer = null; restartLater(600)
