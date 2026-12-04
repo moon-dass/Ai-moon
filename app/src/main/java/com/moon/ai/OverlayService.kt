@@ -83,11 +83,14 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
         orb.visibility = if (v) View.VISIBLE else View.GONE
     }
 
-    override fun onInit(status: Int) {
+        override fun onInit(status: Int) {
         val t = tts ?: return
         if (status == TextToSpeech.SUCCESS) {
             val r = t.setLanguage(Locale("ta", "IN"))
-            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) t.setLanguage(Locale("en", "IN"))
+            if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
+                Toast.makeText(this, "Tamil voice இல்லை, English voice பயன்படுத்துகிறேன்", Toast.LENGTH_LONG).show()
+                t.setLanguage(Locale("en", "IN"))
+            }
             t.setPitch(1.15f)
             t.setSpeechRate(1.0f)
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -96,16 +99,22 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
                 @Deprecated("deprecated") override fun onError(id: String?) { h.post { orb.state = 0; afterSpeak() } }
             })
             ttsReady = true
+        } else {
+            Toast.makeText(this, "Text-to-speech தொடங்கவில்லை", Toast.LENGTH_LONG).show()
         }
         listen(Mode.WAKE)
-    }
+        }AQ.Ab8RN6J-oLsSG5OlUE8ujESkUOe4H5c0UTfgerpr8hvvOt2p6Q
 
-    private fun speak(text: String, next: () -> Unit) {
+        private fun speak(text: String, next: () -> Unit) {
         afterSpeak = next
         if (!ttsReady) { next(); return }
         recognizer?.cancel()
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "moon")
-    }
+        val res = tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "moon")
+        if (res != TextToSpeech.SUCCESS) {
+            Toast.makeText(this, "குரல் வெளியீடு தோல்வி", Toast.LENGTH_LONG).show()
+            next()
+        }
+        }
 
     private fun ensureRecognizer() {
         if (recognizer == null) {
@@ -120,6 +129,7 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
         ensureRecognizer()
         val r = recognizer ?: return
         orb.state = if (m == Mode.COMMAND) 1 else 0
+                if (m == Mode.COMMAND) Toast.makeText(this, "இப்போ சொல்லு...", Toast.LENGTH_SHORT).show()
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
             putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (m == Mode.COMMAND) "ta-IN" else "en-IN")
