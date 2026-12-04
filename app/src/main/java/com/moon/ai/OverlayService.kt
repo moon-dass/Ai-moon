@@ -9,6 +9,7 @@ import android.speech.*
 import android.speech.tts.TextToSpeech
 import android.speech.tts.UtteranceProgressListener
 import android.view.*
+import android.widget.Toast
 import java.util.Locale
 import kotlin.math.abs
 
@@ -28,8 +29,6 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
     private lateinit var brain: AiBrain
     private var afterSpeak: () -> Unit = {}
     private var destroyed = false
-
-    private val wakeWords = listOf("hey moon", "hey mun", "ஹே மூன்", "ஹேய் மூன்", "ஏய் மூன்", "ஹே மூன", "hi moon", "hey mon", "hey moom")
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -135,7 +134,7 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
         h.postDelayed({ if (mode != Mode.BUSY) listen(m) }, ms)
     }
 
-        private fun containsWake(list: List<String>?) = list?.any { s ->
+    private fun containsWake(list: List<String>?): Boolean = list?.any { s ->
         val l = s.lowercase(Locale.ROOT)
         l.contains("moon") || l.contains("mun") || l.contains("mood") || l.contains("moo ") ||
         l.contains("மூன்") || l.contains("மூண்") || l.contains("மூன") ||
@@ -156,7 +155,7 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
 
     override fun onResults(b: Bundle?) {
         val list = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                Toast.makeText(this, "கேட்டது: " + (list?.firstOrNull() ?: "-"), Toast.LENGTH_SHORT).show()
+        Toast.makeText(this, "கேட்டது: " + (list?.firstOrNull() ?: "-"), Toast.LENGTH_SHORT).show()
         when (mode) {
             Mode.WAKE -> if (containsWake(list)) activate() else restartLater(150)
             Mode.COMMAND -> {
@@ -169,7 +168,7 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
 
     override fun onError(error: Int) {
         if (mode == Mode.BUSY) return
-                if (error != 6 && error != 7) Toast.makeText(this, "Speech error: $error", Toast.LENGTH_SHORT).show()
+        if (error != 6 && error != 7) Toast.makeText(this, "Speech error: $error", Toast.LENGTH_SHORT).show()
         when (error) {
             SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT -> {
                 recognizer?.destroy(); recognizer = null; restartLater(600)
