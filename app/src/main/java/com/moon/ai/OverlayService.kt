@@ -29,6 +29,8 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
     private lateinit var brain: AiBrain
     private var afterSpeak: () -> Unit = {}
     private var destroyed = false
+    private var cmdLang = "ta-IN"
+    private var cmdRetries = 0
 
     override fun onBind(i: Intent?): IBinder? = null
 
@@ -95,8 +97,8 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
             t.setSpeechRate(1.0f)
             t.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(id: String?) { h.post { orb.state = 3 } }
-                override fun onDone(id: String?) { h.post { orb.state = 0; afterSpeak() } }
-                @Deprecated("deprecated") override fun onError(id: String?) { h.post { orb.state = 0; afterSpeak() } }
+                override fun onDone(id: String?) { h.post { orb.state = 0; h.postDelayed({ afterSpeak() }, 600) } }
+                @Deprecated("deprecated") override fun onError(id: String?) { h.post { orb.state = 0; h.postDelayed({ afterSpeak() }, 600) } }
             })
             ttsReady = true
         } else {
@@ -118,7 +120,10 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
 
     private fun ensureRecognizer() {
         if (recognizer == null) {
-            if (!SpeechRecognizer.isRecognitionAvailable(this)) return
+            if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+                Toast.makeText(this, "Speech recognition இந்த போனில் இல்லை", Toast.LENGTH_LONG).show()
+                return
+            }
             recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { it.setRecognitionListener(this) }
         }
     }
@@ -129,15 +134,15 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
         ensureRecognizer()
         val r = recognizer ?: return
         orb.state = if (m == Mode.COMMAND) 1 else 0
-        if (m == Mode.COMMAND) Toast.makeText(this, "இப்போ சொல்லு...", Toast.LENGTH_SHORT).show()
+        if (m == Mode.COMMAND) Toast.makeText(this, "இப்போ சொல்லு... ($cmdLang)", Toast.LENGTH_SHORT).show()
         val i = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (m == Mode.COMMAND) "ta-IN" else "en-IN")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, if (m == Mode.COMMAND) cmdLang else "en-IN")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
             putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, packageName)
         }
-        try { r.cancel(); r.startListening(i) } catch (e: Exception) { restartLater(800) }
+        try { r.cancel(); r.startListening(i) } catch (e: Exception) { restartLater(800, m) }
     }
 
     private fun restartLater(ms: Long, m: Mode = Mode.WAKE) {
@@ -155,29 +160,56 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
     private fun activate() {
         setOrbVisible(true)
         mode = Mode.BUSY
+        cmdRetries = 0
         recognizer?.cancel()
         speak("சொல்லு, கேட்டுட்டு இருக்கேன்.") { listen(Mode.COMMAND) }
     }
 
     override fun onPartialResults(b: Bundle?) {
-        if (mode == Mode.WAKE && containsWake(b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION))) activate()
+        val list = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+        if (mode == Mode.WAKE && containsWake(list)) activate()
+        else if (mode == Mode.COMMAND && !list.isNullOrEmpty())
+            Toast.makeText(this, "கேட்கிறேன்: " + list[0], Toast.LENGTH_SHORT).show()
     }
 
     override fun onResults(b: Bundle?) {
         val list = b?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-        Toast.makeText(this, "கேட்டது: " + (list?.firstOrNull() ?: "-"), Toast.LENGTH_SHORT).show()
         when (mode) {
             Mode.WAKE -> if (containsWake(list)) activate() else restartLater(150)
             Mode.COMMAND -> {
                 val text = list?.firstOrNull()?.trim().orEmpty()
-                if (text.isEmpty()) restartLater(200) else handleCommand(text)
+                Toast.makeText(this, "கேட்டது: $text", Toast.LENGTH_LONG).show()
+                if (text.isEmpty()) onCommandFailed() else handleCommand(text)
             }
             Mode.BUSY -> {}
         }
     }
 
+    private fun onCommandFailed() {
+        cmdRetries++
+        if (cmdRetries >= 3) {
+            Toast.makeText(this, "புரியல. திரும்ப Hey Moon சொல்லு.", Toast.LENGTH_LONG).show()
+            cmdRetries = 0
+            restartLater(300, Mode.WAKE)
+        } else {
+            restartLater(500, Mode.COMMAND)
+        }
+    }
+
     override fun onError(error: Int) {
         if (mode == Mode.BUSY) return
+        if (mode == Mode.COMMAND) {
+            Toast.makeText(this, "Mic பிழை: $error", Toast.LENGTH_LONG).show()
+            if (error == 12 || error == 13) {
+                cmdLang = "en-IN"
+                Toast.makeText(this, "Tamil recognition இல்லை, English-க்கு மாறுகிறேன்", Toast.LENGTH_LONG).show()
+            }
+            if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_CLIENT) {
+                recognizer?.destroy(); recognizer = null
+            }
+            onCommandFailed()
+            return
+        }
         if (error != 6 && error != 7) Toast.makeText(this, "Speech error: $error", Toast.LENGTH_SHORT).show()
         when (error) {
             SpeechRecognizer.ERROR_RECOGNIZER_BUSY, SpeechRecognizer.ERROR_CLIENT -> {
