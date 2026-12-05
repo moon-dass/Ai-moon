@@ -9,8 +9,8 @@ android {
         applicationId = "com.moon.ai"
         minSdk = 26
         targetSdk = 30
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "2.0"
     }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
@@ -19,4 +19,7 @@ android {
     }
     kotlinOptions { jvmTarget = "17" }
     lint { abortOnError = false }
+}
+dependencies {
+    implementation("com.squareup.okhttp3:okhttp:4.12.0")
 }
