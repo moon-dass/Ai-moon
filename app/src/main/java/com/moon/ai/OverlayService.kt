@@ -118,16 +118,25 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
         }
     }
 
-    private fun ensureRecognizer() {
+        private fun ensureRecognizer() {
         if (recognizer == null) {
             if (!SpeechRecognizer.isRecognitionAvailable(this)) {
                 Toast.makeText(this, "Speech recognition இந்த போனில் இல்லை", Toast.LENGTH_LONG).show()
                 return
             }
-            recognizer = SpeechRecognizer.createSpeechRecognizer(this).also { it.setRecognitionListener(this) }
+            val google = android.content.ComponentName(
+                "com.google.android.googlequicksearchbox",
+                "com.google.android.voicesearch.serviceapi.GoogleRecognitionService"
+            )
+            recognizer = try {
+                SpeechRecognizer.createSpeechRecognizer(this, google)
+            } catch (e: Exception) {
+                SpeechRecognizer.createSpeechRecognizer(this)
+            }
+            recognizer?.setRecognitionListener(this)
         }
-    }
-
+     }
+        
     private fun listen(m: Mode) {
         if (destroyed) return
         mode = m
@@ -229,8 +238,12 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
         }.start()
     }
 
-    override fun onReadyForSpeech(p: Bundle?) {}
-    override fun onBeginningOfSpeech() {}
+        override fun onReadyForSpeech(p: Bundle?) {
+        if (mode == Mode.COMMAND) Toast.makeText(this, "🎤 mic தயார், பேசு", Toast.LENGTH_SHORT).show()
+    }
+    override fun onBeginningOfSpeech() {
+        if (mode == Mode.COMMAND) Toast.makeText(this, "🗣 குரல் கேட்டது", Toast.LENGTH_SHORT).show()
+    }
     override fun onRmsChanged(v: Float) {}
     override fun onBufferReceived(b: ByteArray?) {}
     override fun onEndOfSpeech() {}
