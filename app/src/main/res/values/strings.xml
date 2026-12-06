@@ -1,1 +1,4 @@
-<resources><string name="app_name">MOON AI</string></resources>
+<resources>
+    <string name="app_name">MOON AI</string>
+    <string name="a11y_desc">MOON AI உங்கள் குரல் கட்டளைப்படி திரையைப் பார்த்து, தொட்டு, swipe செய்து வேலைகளைச் செய்யும்.</string>
+</resources>
