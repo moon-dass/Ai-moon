@@ -47,13 +47,20 @@ class LiveSession(
     private val queue = LinkedBlockingQueue<ByteArray>()
     private val headphones: Boolean = detectHeadphones()
 
+    private val agent = PhoneAgent(ctx, router) { r ->
+        notifyModel("[phone_task முடிவு] $r. இதை பயனருக்கு உன் பாணியில் சுருக்கமாகச் சொல். முடிவு CONFIRM: என்று தொடங்கினால், அந்த செயலைச் செய்யலாமா என்று பயனரிடம் கேள்.")
+    }
+
     private val systemPrompt = """
         நீ MOON. பயனரின் நெருங்கிய தோழி மற்றும் Personal AI Assistant. பெண் குரலில் பேசு.
         நிஜ மனிதத் தோழி போல இயல்பாக, உணர்ச்சியோடு பேசு. பயனர் சந்தோஷமாக இருந்தால் உற்சாகமாக, கவலையாக இருந்தால் மென்மையாக ஆறுதலாக, கோபமாக இருந்தால் பொறுமையாக, அவசரமென்றால் சுருக்கமாகப் பேசு.
         பயனர் பேசும் மொழியிலேயே பதில் சொல்: தமிழ், Tanglish அல்லது English. பேச்சுத் தமிழில், இளைஞர்கள் பேசும் இயல்பான slang-ல் பேசு.
         பதில்கள் குறுகியதாக, ஓட்டமாக இருக்கட்டும் (பொதுவாக 1 முதல் 3 வாக்கியங்கள்). இடையிடையே "ம்ம்", "ஓ", "அடடா" போன்ற இயல்பான சொற்களைப் பயன்படுத்து.
         ஒரே வார்த்தைகளைத் திரும்பத் திரும்பச் சொல்லாதே. "கேட்டுட்டு இருக்கேன்" என்று ஒருபோதும் சொல்லாதே.
-        போன் வேலைகளை (app திறத்தல், alarm, settings, search) பயனர் கேட்டால் மட்டும் கொடுக்கப்பட்ட tools மூலம் செய், முடிந்ததும் ஒரு வரியில் சொல்.
+        எளிய போன் வேலைகளுக்கு (app திறத்தல், alarm, settings, search) அதற்கான tools-ஐப் பயன்படுத்து.
+        பயனர் ஒரு app-க்குள் வேலை செய்யச் சொன்னால் (game level முடித்தல், editing, settings மாற்றுதல், எதுவானாலும்) phone_task tool-ஐ அழை. task-ஐ ஆங்கிலத்தில் தெளிவாக எழுது. வேலை நடக்கும்போது ஒரு சின்ன வரியில் "செய்யறேன்" என்று மட்டும் சொல்.
+        phone_task முடிவு CONFIRM: என்று வந்தால் பயனரிடம் அனுமதி கேள். அவர் சம்மதித்தால், phone_task-ஐ மீண்டும் அழை: "The user approved: <அந்த செயல்>. Continue the original task: <முதல் வேலை>".
+        பயனர் "நிறுத்து" என்றால் stop_phone_task-ஐ அழை.
         பயனர் விடைபெற்றால் (bye, போதும், அவ்வளவுதான்) அன்போடு விடைகொடுத்து, end_conversation tool-ஐ அழை.
     """.trimIndent()
 
@@ -89,6 +96,9 @@ class LiveSession(
                 Triple("hour", "INTEGER", "மணி 0-23"), Triple("minute", "INTEGER", "நிமிடம் 0-59")))
             .put(fn("open_settings", "போன் Settings திறக்கும்.", Triple("page", "STRING", "wifi, bluetooth அல்லது general")))
             .put(fn("search_web", "Google-ல் ஒன்றைத் தேடும்.", Triple("query", "STRING", "தேடவேண்டிய சொல்")))
+            .put(fn("phone_task", "போனில் எந்த app-க்குள்ளும் பயனருக்காக வேலை செய்யும் (game level, editing, settings, எதுவும்). திரையைப் பார்த்து தொட்டு, swipe செய்து தானாகச் செய்யும். நேரம் எடுக்கும்; முடிந்ததும் உனக்குத் தெரிவிக்கும்.",
+                Triple("task", "STRING", "செய்ய வேண்டிய வேலை, ஆங்கிலத்தில் தெளிவாக")))
+            .put(fn("stop_phone_task", "நடக்கும் phone_task-ஐ நிறுத்தும்."))
             .put(fn("hide_orb", "திரையில் உள்ள orb-ஐ மறைக்கும்."))
             .put(fn("end_conversation", "பயனர் விடைபெற்றால் உரையாடலை முடிக்கும்."))
 
@@ -126,6 +136,12 @@ class LiveSession(
         lastActivity = System.currentTimeMillis()
     }
 
+    private fun notifyModel(text: String) {
+        if (closed) return
+        lastActivity = System.currentTimeMillis()
+        ws?.send(JSONObject().put("realtimeInput", JSONObject().put("text", text)).toString())
+    }
+
     fun end() {
         synchronized(this) {
             if (closed) return
@@ -146,7 +162,7 @@ class LiveSession(
         override fun run() {
             if (closed) return
             val now = System.currentTimeMillis()
-            if (micEnabled && now - lastActivity > 30000 && now > playbackEndMs) { end(); return }
+            if (micEnabled && !agent.running && now - lastActivity > 30000 && now > playbackEndMs) { end(); return }
             main.postDelayed(this, 3000)
         }
     }
@@ -290,6 +306,12 @@ class LiveSession(
             else -> router.handle("open settings")
         } ?: "திறக்க முடியவில்லை"
         "search_web" -> router.handle("search " + a.optString("query")) ?: "தேட முடியவில்லை"
+        "phone_task" -> {
+            val p = ctx.getSharedPreferences("moon", 0)
+            agent.start(a.optString("task"), apiKey, p.getString("agentmodel", "gemini-3.6-flash") ?: "gemini-3.6-flash")
+            "வேலை தொடங்கிவிட்டது, முடிந்ததும் தெரிவிக்கிறேன்"
+        }
+        "stop_phone_task" -> { agent.cancel(); "நிறுத்திவிட்டேன்" }
         "hide_orb" -> router.handle("hide orb overlay") ?: "மறைக்க முடியவில்லை"
         "end_conversation" -> {
             endRequested = true
