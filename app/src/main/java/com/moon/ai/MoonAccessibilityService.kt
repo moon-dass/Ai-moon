@@ -19,7 +19,7 @@ class MoonAccessibilityService : AccessibilityService() {
         @Volatile var instance: MoonAccessibilityService? = null
     }
 
-    private val exec = Executors.newSingleThreadExecutor()
+    @Volatile var lastShotError = 0
 
     override fun onServiceConnected() { instance = this }
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
@@ -36,7 +36,7 @@ class MoonAccessibilityService : AccessibilityService() {
                 try { r.hardwareBuffer.close() } catch (_: Exception) {}
                 cb(bmp)
             }
-            override fun onFailure(errorCode: Int) { cb(null) }
+                        override fun onFailure(errorCode: Int) { lastShotError = errorCode; cb(null) }
         })
     }
 
