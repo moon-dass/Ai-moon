@@ -47,8 +47,9 @@ class LiveSession(
     private val queue = LinkedBlockingQueue<ByteArray>()
     private val headphones: Boolean = detectHeadphones()
 
-    private val agent = PhoneAgent(ctx, router) { r ->
-        notifyModel("[phone_task முடிவு] $r. இதை பயனருக்கு உன் பாணியில் சுருக்கமாகச் சொல். முடிவு CONFIRM: என்று தொடங்கினால், அந்த செயலைச் செய்யலாமா என்று பயனரிடம் கேள்.")
+    private val agent = PhoneAgent(ctx, router, { s -> onToast(s) }) { r ->
+        onToast(r)
+        notifyModel("[phone_task முடிவு] $r. இந்த முடிவில் உள்ள காரணத்தை (பிழை இருந்தால் அதன் code அல்லது செய்தியை) மாற்றாமல் பயனருக்குத் தெளிவாகச் சொல்லு, 'ஏதோ பிழை' என்று மட்டும் சொல்லாதே. முடிவு CONFIRM: என்று தொடங்கினால், அந்த செயலைச் செய்யலாமா என்று பயனரிடம் கேள்.")
     }
 
     private val systemPrompt = """
