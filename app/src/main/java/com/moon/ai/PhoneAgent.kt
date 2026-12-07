@@ -77,7 +77,6 @@ class PhoneAgent(
         return "நிறைய படிகள் ஆகியும் முடிக்க முடியவில்லை."
     }
 
-    /** செயலைச் செய்யும். (குறிப்பு, முடிவு செய்தி அல்லது null) */
     private fun run(svc: MoonAccessibilityService, o: JSONObject, w: Int, h: Int): Pair<String, String?> {
         val act = o.optString("action")
         val x = o.optInt("x"); val y = o.optInt("y")
@@ -126,14 +125,44 @@ class PhoneAgent(
 
     private fun fail(t: String) = JSONObject().put("action", "fail").put("text", t)
 
-    private fun parse(resp: String): JSONObject? = try {
-        val cand = JSONObject(resp).getJSONArray("candidates").getJSONObject(0)
-        val t = cand.getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
-        JSONObject(t.substring(t.indexOf('{'), t.lastIndexOf('}') + 1))
-    } catch (e: Exception) { null }
+    /** பதில் உடைந்திருந்தாலும் முழுமையான செயல்களை மீட்டெடுக்கும். */
+    private fun parse(resp: String): JSONObject? {
+        val text = try {
+            val cand = JSONObject(resp).getJSONArray("candidates").getJSONObject(0)
+            val parts = cand.getJSONObject("content").getJSONArray("parts")
+            val sb = StringBuilder()
+            for (i in 0 until parts.length()) {
+                val p = parts.getJSONObject(i)
+                if (!p.optBoolean("thought")) sb.append(p.optString("text"))
+            }
+            sb.toString()
+        } catch (e: Exception) { return null }
+
+        try {
+            val s = text.indexOf('{')
+            val e = text.lastIndexOf('}')
+            if (s >= 0 && e > s) return JSONObject(text.substring(s, e + 1))
+        } catch (_: Exception) {}
+
+        val arr = JSONArray()
+        Regex("\\{[^{}]*\\}").findAll(text).forEach { m ->
+            try {
+                val o = JSONObject(m.value)
+                if (o.has("action")) arr.put(o)
+            } catch (_: Exception) {}
+        }
+        return if (arr.length() > 0) JSONObject().put("actions", arr) else null
+    }
+
+    private fun finishReason(resp: String): String = try {
+        JSONObject(resp).getJSONArray("candidates").getJSONObject(0).optString("finishReason")
+    } catch (e: Exception) { "?" }
 
     private fun buildBody(prompt: String, img: String): String {
-        val gen = JSONObject().put("responseMimeType", "application/json").put("temperature", 0.2)
+        val gen = JSONObject()
+            .put("responseMimeType", "application/json")
+            .put("temperature", 0.2)
+            .put("maxOutputTokens", 2048)
         if (thinking) gen.put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal"))
         return JSONObject()
             .put("contents", JSONArray().put(JSONObject().put("role", "user").put("parts", JSONArray()
@@ -152,7 +181,8 @@ Coordinates are normalized 0-1000 (x to the right, y downward).
 Reply with ONLY one JSON object:
 {"actions":[{"thought":"short","action":"tap|long_press|swipe|type|back|home|open_app|wait|done|fail|confirm","x":0,"y":0,"x2":0,"y2":0,"text":"","app":""}]}
 Rules:
-- Be FAST. Return up to 4 actions in the list when the next steps are certain and the layout will not change between them (for example several visible buttons, or tap a field then type then tap search). If the screen will change unpredictably (loading, new page), return only 1 action.
+- Be FAST. Return up to 4 actions in the list when the next steps are certain and the layout will not change between them (for example several visible buttons, or tap a field then type then tap search). If the screen will change unpredictably (loading, new page, menu opening), return only 1 action.
+- Keep "thought" under 8 words.
 - Use swipe for scrolling and dragging.
 - For type, the text field must already be focused: tap it first in the previous action.
 - To launch an app use open_app with the app name.
@@ -180,7 +210,12 @@ Rules:
                 val code = con.responseCode
                 val resp = (if (code in 200..299) con.inputStream else con.errorStream)?.bufferedReader()?.readText() ?: ""
                 if (code in 200..299) {
-                    return parse(resp) ?: fail("AI பதிலைப் புரிந்துகொள்ள முடியவில்லை: " + resp.take(150))
+                    val p = parse(resp)
+                    if (p != null) return p
+                    lastErr = "AI பதில் புரியவில்லை (${finishReason(resp)}): " + resp.takeLast(120)
+                    tries++
+                    Thread.sleep(300)
+                    continue
                 }
                 val msg = try { JSONObject(resp).getJSONObject("error").optString("message") } catch (e: Exception) { resp }
                 lastErr = "AI பிழை $code ($model): ${msg.take(120)}"
