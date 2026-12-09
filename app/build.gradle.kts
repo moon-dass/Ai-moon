@@ -9,9 +9,11 @@ android {
         applicationId = "com.moon.ai"
         minSdk = 26
         targetSdk = 30
-        versionCode = 2
-        versionName = "2.0"
+        versionCode = 3
+        versionName = "3.0"
+        buildConfigField("String", "DEFAULT_KEY", "\"${System.getenv("MOON_KEY") ?: ""}\"")
     }
+    buildFeatures { buildConfig = true }
     buildTypes { release { isMinifyEnabled = false } }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
