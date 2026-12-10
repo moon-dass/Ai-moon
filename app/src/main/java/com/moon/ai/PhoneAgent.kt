@@ -203,9 +203,11 @@ class PhoneAgent(
     }
 
     private fun body(prompt: String, img: String?, json: Boolean): String {
+        val temp: Double = if (json) 0.2 else 0.8
+        val maxTok: Int = if (json) 2048 else 1200
         val gen = JSONObject()
-            .put("temperature", if (json) 0.2 else 0.8)
-            .put("maxOutputTokens", if (json) 2048 else 1200)
+            .put("temperature", temp)
+            .put("maxOutputTokens", maxTok)
         if (json) gen.put("responseMimeType", "application/json")
         if (thinking) gen.put("thinkingConfig", JSONObject().put("thinkingLevel", "minimal"))
         val parts = JSONArray().put(JSONObject().put("text", prompt))
