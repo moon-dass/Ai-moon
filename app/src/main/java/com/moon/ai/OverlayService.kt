@@ -193,7 +193,7 @@ class OverlayService : Service(), RecognitionListener, TextToSpeech.OnInitListen
         h.post { recognizer?.destroy(); recognizer = null }
 
         val p = getSharedPreferences("moon", 0)
-        val key = p.getString("apikey", "") ?: ""
+                val key = (p.getString("apikey", "") ?: "").ifBlank { BuildConfig.DEFAULT_KEY }
         if (key.isBlank()) {
             speak("முதலில் app-ல் API key சேர்க்கணும்.") { mode = Mode.WAKE; listenWake() }
             return
