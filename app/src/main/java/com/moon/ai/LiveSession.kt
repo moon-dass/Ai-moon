@@ -92,29 +92,53 @@ class LiveSession(
 
     private fun setupJson(): String {
         val decls = JSONArray()
-            .put(fn("open_app", "போனில் ஒரு app-ஐத் திறக்கும்.", Triple("name", "STRING", "app பெயர், உதா: WhatsApp, YouTube, Camera")))
-            .put(fn("set_alarm", "Alarm வைக்கும். 24 மணி நேர format.",
-                Triple("hour", "INTEGER", "மணி 0-23"), Triple("minute", "INTEGER", "நிமிடம் 0-59")))
-            .put(fn("open_settings", "போன் Settings திறக்கும்.", Triple("page", "STRING", "wifi, bluetooth அல்லது general")))
-            .put(fn("search_web", "Google-ல் ஒன்றைத் தேடும்.", Triple("query", "STRING", "தேடவேண்டிய சொல்")))
-            .put(fn("phone_task", "போனில் எந்த app-க்குள்ளும் பயனருக்காக வேலை செய்யும் (game level, editing, settings, எதுவும்). திரையைப் பார்த்து தொட்டு, swipe செய்து தானாகச் செய்யும். நேரம் எடுக்கும்; முடிந்ததும் உனக்குத் தெரிவிக்கும்.",
-                Triple("task", "STRING", "செய்ய வேண்டிய வேலை, ஆங்கிலத்தில் தெளிவாக")))
-            .put(fn("stop_phone_task", "நடக்கும் phone_task-ஐ நிறுத்தும்."))
-            .put(fn("hide_orb", "திரையில் உள்ள orb-ஐ மறைக்கும்."))
-            .put(fn("end_conversation", "பயனர் விடைபெற்றால் உரையாடலை முடிக்கும்."))
-            .put(fn("remember", "பயனரைப் பற்றிய நிலையான தகவலை (பெயர், விருப்பம், project) நினைவில் சேமிக்கும்.", Triple("fact", "STRING", "ஒரு குறுகிய வாக்கியம்")))
-            .put(fn("forget_all", "சேமித்த எல்லா நினைவுகளையும் அழிக்கும். பயனர் தெளிவாகக் கேட்டால் மட்டும்."))
-            
+        decls.put(fn("open_app", "போனில் ஒரு app-ஐத் திறக்கும்.", Triple("name", "STRING", "app பெயர், உதா: WhatsApp, YouTube, Camera")))
+        decls.put(fn("set_alarm", "Alarm வைக்கும். 24 மணி நேர format.",
+            Triple("hour", "INTEGER", "மணி 0-23"), Triple("minute", "INTEGER", "நிமிடம் 0-59")))
+        decls.put(fn("open_settings", "போன் Settings திறக்கும்.", Triple("page", "STRING", "wifi, bluetooth அல்லது general")))
+        decls.put(fn("search_web", "Google-ல் ஒன்றைத் தேடும்.", Triple("query", "STRING", "தேடவேண்டிய சொல்")))
+        decls.put(fn("phone_task", "போனில் எந்த app-க்குள்ளும் பயனருக்காக வேலை செய்யும் (game level, editing, settings, எதுவும்). திரையைப் பார்த்து தொட்டு, swipe செய்து தானாகச் செய்யும். நேரம் எடுக்கும்; முடிந்ததும் உனக்குத் தெரிவிக்கும்.",
+            Triple("task", "STRING", "செய்ய வேண்டிய வேலை, ஆங்கிலத்தில் தெளிவாக")))
+        decls.put(fn("stop_phone_task", "நடக்கும் phone_task-ஐ நிறுத்தும்."))
+        decls.put(fn("hide_orb", "திரையில் உள்ள orb-ஐ மறைக்கும்."))
+        decls.put(fn("end_conversation", "பயனர் விடைபெற்றால் உரையாடலை முடிக்கும்."))
+        decls.put(fn("remember", "பயனரைப் பற்றிய நிலையான தகவலை (பெயர், விருப்பம், project) நினைவில் சேமிக்கும்.", Triple("fact", "STRING", "ஒரு குறுகிய வாக்கியம்")))
+        decls.put(fn("forget_all", "சேமித்த எல்லா நினைவுகளையும் அழிக்கும். பயனர் தெளிவாகக் கேட்டால் மட்டும்."))
+
+        val sys: String = systemPrompt + Memory.extras(ctx)
+        val textPart = JSONObject()
+        textPart.put("text", sys)
+        val parts = JSONArray()
+        parts.put(textPart)
+        val sysInstr = JSONObject()
+        sysInstr.put("parts", parts)
+
+        val modalities = JSONArray()
+        modalities.put("AUDIO")
+        val prebuilt = JSONObject()
+        prebuilt.put("voiceName", voice)
+        val voiceCfg = JSONObject()
+        voiceCfg.put("prebuiltVoiceConfig", prebuilt)
+        val speech = JSONObject()
+        speech.put("voiceConfig", voiceCfg)
+        val gen = JSONObject()
+        gen.put("responseModalities", modalities)
+        gen.put("speechConfig", speech)
+
+        val toolObj = JSONObject()
+        toolObj.put("functionDeclarations", decls)
+        val tools = JSONArray()
+        tools.put(toolObj)
+
         val setup = JSONObject()
-            .put("model", "models/$model")
-            .put("generationConfig", JSONObject()
-                .put("responseModalities", JSONArray().put("AUDIO"))
-                .put("speechConfig", JSONObject().put("voiceConfig",
-                    JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voice)))))
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put("text", systemPrompt + Memory.extras(ctx))))
-            .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
-            .put("inputAudioTranscription", JSONObject())
-        return JSONObject().put("setup", setup).toString()
+        setup.put("model", "models/$model")
+        setup.put("generationConfig", gen)
+        setup.put("systemInstruction", sysInstr)
+        setup.put("tools", tools)
+        setup.put("inputAudioTranscription", JSONObject())
+        val top = JSONObject()
+        top.put("setup", setup)
+        return top.toString()
     }
 
     fun start() {
