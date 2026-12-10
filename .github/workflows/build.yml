@@ -18,7 +18,13 @@ jobs:
       - name: Build debug APK
         env:
           MOON_KEY: ${{ secrets.MOON_KEY }}
-        run: gradle :app:assembleDebug --no-daemon --console=plain
+        run: |
+          gradle :app:assembleDebug --no-daemon --console=plain > build.log 2>&1 || {
+            echo "=========== பிழைகள் ==========="
+            grep -E "^e: " build.log | sed 's#file:///home/runner/work/[^/]*/[^/]*/##' | head -15
+            echo "=========== முடிவு ==========="
+            exit 1
+          }
       - uses: actions/upload-artifact@v4
         with:
           name: MoonAI-apk
