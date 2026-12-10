@@ -102,14 +102,16 @@ class LiveSession(
             .put(fn("stop_phone_task", "நடக்கும் phone_task-ஐ நிறுத்தும்."))
             .put(fn("hide_orb", "திரையில் உள்ள orb-ஐ மறைக்கும்."))
             .put(fn("end_conversation", "பயனர் விடைபெற்றால் உரையாடலை முடிக்கும்."))
-
+            .put(fn("remember", "பயனரைப் பற்றிய நிலையான தகவலை (பெயர், விருப்பம், project) நினைவில் சேமிக்கும்.", Triple("fact", "STRING", "ஒரு குறுகிய வாக்கியம்")))
+            .put(fn("forget_all", "சேமித்த எல்லா நினைவுகளையும் அழிக்கும். பயனர் தெளிவாகக் கேட்டால் மட்டும்."))
+            
         val setup = JSONObject()
             .put("model", "models/$model")
             .put("generationConfig", JSONObject()
                 .put("responseModalities", JSONArray().put("AUDIO"))
                 .put("speechConfig", JSONObject().put("voiceConfig",
                     JSONObject().put("prebuiltVoiceConfig", JSONObject().put("voiceName", voice)))))
-            .put("systemInstruction", JSONObject().put("parts", JSONArray().put(JSONObject().put("text", systemPrompt))))
+            .put("systemInstruction", JSONObject().put("parts", JSONArray().put("text", systemPrompt + Memory.extras(ctx))))
             .put("tools", JSONArray().put(JSONObject().put("functionDeclarations", decls)))
             .put("inputAudioTranscription", JSONObject())
         return JSONObject().put("setup", setup).toString()
@@ -313,6 +315,8 @@ class LiveSession(
             "வேலை தொடங்கிவிட்டது, முடிந்ததும் தெரிவிக்கிறேன்"
         }
         "stop_phone_task" -> { agent.cancel(); "நிறுத்திவிட்டேன்" }
+        "remember" -> Memory.add(ctx, a.optString("fact"))
+        "forget_all" -> { Memory.clear(ctx); "எல்லா நினைவுகளையும் அழித்துவிட்டேன்" }
         "hide_orb" -> router.handle("hide orb overlay") ?: "மறைக்க முடியவில்லை"
         "end_conversation" -> {
             endRequested = true
