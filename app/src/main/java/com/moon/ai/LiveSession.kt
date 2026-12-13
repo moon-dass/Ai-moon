@@ -104,6 +104,7 @@ class LiveSession(
         decls.put(fn("end_conversation", "பயனர் விடைபெற்றால் உரையாடலை முடிக்கும்."))
         decls.put(fn("remember", "பயனரைப் பற்றிய நிலையான தகவலை (பெயர், விருப்பம், project) நினைவில் சேமிக்கும்.", Triple("fact", "STRING", "ஒரு குறுகிய வாக்கியம்")))
         decls.put(fn("forget_all", "சேமித்த எல்லா நினைவுகளையும் அழிக்கும். பயனர் தெளிவாகக் கேட்டால் மட்டும்."))
+        decls.put(fn("open_trailer_studio", "Cinematic Trailer Studio-வைத் திறக்கும்; பயனர் clips தேர்ந்து trailer உருவாக்கலாம்.", Triple("genre", "STRING", "Hollywood Action, Epic Drama, Thriller, Horror, Mystery, Romance, Comedy, Sci-Fi, Sports Hype, Fantasy / Anime, Kollywood Mass, Tollywood Mass")))
 
         val sys: String = systemPrompt + Memory.extras(ctx)
         val textPart = JSONObject()
@@ -341,6 +342,12 @@ class LiveSession(
         "stop_phone_task" -> { agent.cancel(); "நிறுத்திவிட்டேன்" }
         "remember" -> Memory.add(ctx, a.optString("fact"))
         "forget_all" -> { Memory.clear(ctx); "எல்லா நினைவுகளையும் அழித்துவிட்டேன்" }
+        "open_trailer_studio" -> {
+            ctx.startActivity(android.content.Intent(ctx, StudioActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra("genre", a.optString("genre")))
+            "Trailer Studio திறந்துவிட்டது. clips தேர்வு செய்து உருவாக்கு பட்டனை அழுத்தச் சொல்"
+                }
         "hide_orb" -> router.handle("hide orb overlay") ?: "மறைக்க முடியவில்லை"
         "end_conversation" -> {
             endRequested = true
