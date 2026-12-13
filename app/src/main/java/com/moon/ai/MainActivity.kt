@@ -28,6 +28,7 @@ class MainActivity : Activity() {
         root.addView(TextView(this).apply { text = "🌙 MOON AI"; textSize = 28f; gravity = Gravity.CENTER })
         label("Video Studio")
         btn("🎬 Cinematic Trailer Studio") { startActivity(Intent(this, StudioActivity::class.java)) }
+        btn("📸 Pro Photo Studio") { startActivity(Intent(this, PhotoStudioActivity::class.java)) }
         label("படி 1: அனுமதிகள்")
         btn("1. Microphone அனுமதி") { requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 1) }
         btn("2. Overlay (Display over other apps) அனுமதி") {
