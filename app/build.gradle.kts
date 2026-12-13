@@ -9,8 +9,8 @@ android {
         applicationId = "com.moon.ai"
         minSdk = 26
         targetSdk = 30
-        versionCode = 3
-        versionName = "3.0"
+        versionCode = 4
+        versionName = "4.0"
         buildConfigField("String", "DEFAULT_KEY", "\"${System.getenv("MOON_KEY") ?: ""}\"")
     }
     buildFeatures { buildConfig = true }
@@ -24,4 +24,7 @@ android {
 }
 dependencies {
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    implementation("androidx.media3:media3-common:1.4.1")
+    implementation("androidx.media3:media3-transformer:1.4.1")
+    implementation("androidx.media3:media3-effect:1.4.1")
 }
