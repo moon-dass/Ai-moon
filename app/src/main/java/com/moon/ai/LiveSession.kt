@@ -105,7 +105,8 @@ class LiveSession(
         decls.put(fn("remember", "பயனரைப் பற்றிய நிலையான தகவலை (பெயர், விருப்பம், project) நினைவில் சேமிக்கும்.", Triple("fact", "STRING", "ஒரு குறுகிய வாக்கியம்")))
         decls.put(fn("forget_all", "சேமித்த எல்லா நினைவுகளையும் அழிக்கும். பயனர் தெளிவாகக் கேட்டால் மட்டும்."))
         decls.put(fn("open_trailer_studio", "Cinematic Trailer Studio-வைத் திறக்கும்; பயனர் clips தேர்ந்து trailer உருவாக்கலாம்.", Triple("genre", "STRING", "Hollywood Action, Epic Drama, Thriller, Horror, Mystery, Romance, Comedy, Sci-Fi, Sports Hype, Fantasy / Anime, Kollywood Mass, Tollywood Mass")))
-
+        decls.put(fn("open_photo_studio", "Pro Photo Studio-வைத் திறக்கும்; பயனர் photos தேர்ந்து pro-level edit செய்யலாம்.", Triple("style", "STRING", "Cinematic, Portrait, Moody, Bright, B&W, Vintage, HDR, YouTube Thumbnail, Natural")))
+        
         val sys: String = systemPrompt + Memory.extras(ctx)
         val textPart = JSONObject()
         textPart.put("text", sys)
@@ -347,6 +348,12 @@ class LiveSession(
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
                 .putExtra("genre", a.optString("genre")))
             "Trailer Studio திறந்துவிட்டது. clips தேர்வு செய்து உருவாக்கு பட்டனை அழுத்தச் சொல்"
+                }
+                "open_photo_studio" -> {
+            ctx.startActivity(android.content.Intent(ctx, PhotoStudioActivity::class.java)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra("style", a.optString("style")))
+            "Photo Studio திறந்துவிட்டது. photos தேர்வு செய்து AI Pro Edit அழுத்தச் சொல்"
                 }
         "hide_orb" -> router.handle("hide orb overlay") ?: "மறைக்க முடியவில்லை"
         "end_conversation" -> {
